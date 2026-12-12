@@ -1,9 +1,11 @@
+import { normalizeVocabItem } from './srs';
 import { DEFAULT_SETTINGS, SavedVocabItem, UserSettings } from './types';
 
 const SETTINGS_KEY = 'transmao_settings';
 const VOCAB_KEY = 'transmao_vocab';
 const CACHE_KEY = 'transmao_cache_v1';
 const MAX_CACHE_ENTRIES = 800;
+const MAX_VOCAB_ENTRIES = 5000;
 
 export async function getSettings(): Promise<UserSettings> {
   try {
@@ -24,7 +26,7 @@ export async function saveSettings(partial: Partial<UserSettings>): Promise<User
 export async function getSavedVocab(): Promise<SavedVocabItem[]> {
   try {
     const res = await chrome.storage.local.get(VOCAB_KEY);
-    return Array.isArray(res[VOCAB_KEY]) ? res[VOCAB_KEY] : [];
+    return Array.isArray(res[VOCAB_KEY]) ? (res[VOCAB_KEY] as SavedVocabItem[]).map(normalizeVocabItem) : [];
   } catch {
     return [];
   }
@@ -32,8 +34,8 @@ export async function getSavedVocab(): Promise<SavedVocabItem[]> {
 
 export async function toggleSavedVocab(item: SavedVocabItem): Promise<{ saved: boolean; list: SavedVocabItem[] }> {
   const list = await getSavedVocab();
-  const normalized = item.word.toLowerCase();
-  const existingIdx = list.findIndex((v) => v.word.toLowerCase() === normalized);
+  const normalizedKey = item.word.toLowerCase();
+  const existingIdx = list.findIndex((v) => v.word.toLowerCase() === normalizedKey);
 
   if (existingIdx >= 0) {
     list.splice(existingIdx, 1);
@@ -41,9 +43,27 @@ export async function toggleSavedVocab(item: SavedVocabItem): Promise<{ saved: b
     return { saved: false, list };
   }
 
-  const next = [item, ...list].slice(0, 500);
+  const now = Date.now();
+  const normalizedItem = normalizeVocabItem({ ...item, savedAt: item.savedAt || now, updatedAt: now });
+  const next = [normalizedItem, ...list].slice(0, MAX_VOCAB_ENTRIES);
   await chrome.storage.local.set({ [VOCAB_KEY]: next });
   return { saved: true, list: next };
+}
+
+export async function updateSavedVocabItem(updated: SavedVocabItem): Promise<SavedVocabItem[]> {
+  const list = await getSavedVocab();
+  const target = updated.word.toLowerCase();
+  const now = Date.now();
+  const normalized = normalizeVocabItem({ ...updated, updatedAt: now });
+  const idx = list.findIndex((v) => v.word.toLowerCase() === target);
+  if (idx >= 0) {
+    list[idx] = normalized;
+  } else {
+    list.unshift(normalized);
+  }
+  const next = list.slice(0, MAX_VOCAB_ENTRIES);
+  await chrome.storage.local.set({ [VOCAB_KEY]: next });
+  return next;
 }
 
 export async function isWordSaved(word: string): Promise<boolean> {

@@ -40,7 +40,7 @@
   * Highlight any English word or phrase to reveal a clean seal trigger button (or expand the card immediately).
   * **100% Isolated Shadow DOM UI** in a warm paper & ink stationery design displaying Traditional Chinese definitions, IPA phonetics, color-coded Parts of Speech (`n.`, `v.`, `adj.`, etc.), and highlighted bilingual example sentences.
   * **Dual-Layer Audio Pronunciation**: US and UK pronunciation buttons prioritizing real human dictionary MP3 audio with automatic fallback to the browser's `Web Speech API`.
-  * **Saved Vocabulary List**: Bookmark words with one click, replay pronunciations, and export your list to JSON from the Options dashboard.
+  * **Flashcard Study Room & Vocabulary Export**: Bookmark words with automatic context sentence capture, review with built-in spaced repetition (SM-2) flashcards (blind-listening mode, keyboard shortcuts, and daily review badge), and export to **CSV**, **Anki TSV**, or **JSON**.
 * **Offline Hugging Face Ultra-Small Models (Local Fallback)**
   * Bundles ONNX Runtime WASM locally inside the extension (100% Chrome MV3 CSP compliant, zero remote CDN script execution) via `Offscreen Document` + `@huggingface/transformers`:
 

@@ -10,6 +10,8 @@ export interface UserSettings {
   selectionEnabled: boolean;
   selectionTrigger: SelectionTriggerMode;
   autoSpeak: boolean;
+  recordSourceUrl: boolean;
+  dailyReviewBadge: boolean;
   blacklistDomains: string[];
 }
 
@@ -20,6 +22,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   selectionEnabled: true,
   selectionTrigger: 'icon',
   autoSpeak: false,
+  recordSourceUrl: true,
+  dailyReviewBadge: true,
   blacklistDomains: [],
 };
 
@@ -49,14 +53,33 @@ export interface DictionaryResult {
   isPhrase: boolean;
 }
 
+export type SrsRating = 1 | 2 | 3 | 4;
+
+export interface SrsState {
+  level: number;          // 0 ~ 5
+  reps: number;           // 連續答對次數
+  easeFactor: number;     // 預設 2.5，最低 1.3
+  intervalDays: number;   // 當前複習間隔天數
+  nextReviewAt: number;   // 下次建議複習時間戳 (ms)
+  lastReviewedAt?: number;
+  lookupCount: number;    // 累計查詢次數
+}
+
 export interface SavedVocabItem {
   word: string;
   translation: string;
   phonetic?: string;
   partOfSpeech?: string;
+  audioUs?: string;
+  audioUk?: string;
   exampleEn?: string;
   exampleZh?: string;
+  contextSentence?: string;
+  sourceUrl?: string;
+  sourceTitle?: string;
   savedAt: number;
+  updatedAt?: number;
+  srs?: SrsState;
 }
 
 export interface TranslationBatchResponse {
@@ -98,4 +121,5 @@ export type RuntimeMessage =
   | { type: 'HF_PING'; target: 'offscreen' }
   | { type: 'HF_TRANSLATE'; target?: 'offscreen'; texts: string[]; modelId: HfModelId }
   | { type: 'HF_PRELOAD'; target?: 'offscreen'; modelId: HfModelId }
-  | { type: 'HF_STATUS'; target?: 'offscreen' };
+  | { type: 'HF_STATUS'; target?: 'offscreen' }
+  | { type: 'UPDATE_REVIEW_BADGE' };

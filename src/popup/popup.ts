@@ -1,4 +1,5 @@
-import { getSettings, saveSettings } from '../shared/storage';
+import { getDueVocabItems } from '../shared/srs';
+import { getSavedVocab, getSettings, saveSettings } from '../shared/storage';
 import {
   DisplayMode,
   HfModelStatus,
@@ -101,11 +102,18 @@ async function broadcastSettingsUpdate(): Promise<void> {
 }
 
 async function init(): Promise<void> {
-  const settings = await getSettings();
+  const [settings, vocab] = await Promise.all([getSettings(), getSavedVocab()]);
   displayModeEl.value = settings.displayMode;
   engineEl.value = settings.engine;
   selectionToggleEl.checked = settings.selectionEnabled;
   triggerEl.value = settings.selectionTrigger;
+
+  const dueCount = getDueVocabItems(vocab).length;
+  if (dueCount > 0) {
+    openOptionsBtn.textContent = `翻卡複習室（${dueCount} 字待複習）· 設定`;
+  } else if (vocab.length > 0) {
+    openOptionsBtn.textContent = `翻卡複習室（${vocab.length} 字）· 設定`;
+  }
 
   const tabId = await getActiveTabId();
   if (tabId !== null) {

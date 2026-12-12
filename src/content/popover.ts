@@ -1,6 +1,7 @@
-import { isWordSaved, toggleSavedVocab } from '../shared/storage';
+import { sanitizeSourceUrl } from '../shared/security';
+import { getSettings, isWordSaved, toggleSavedVocab } from '../shared/storage';
 import { BoxRect, clampPopoverPosition, mapPosToZhTW } from '../shared/text-utils';
-import { DictionaryResult } from '../shared/types';
+import { DictionaryResult, RuntimeMessage } from '../shared/types';
 import { speakWord, stopSpeaking } from './audio';
 
 const SVG_SPEAKER = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
@@ -518,20 +519,30 @@ export class TransMaoPopover {
     });
 
     const saveBtn = card.querySelector('.save-btn') as HTMLButtonElement | null;
+    const capturedContext = extractSelectionContextSentence();
     saveBtn?.addEventListener('click', async () => {
       const firstMeaning = result.meanings[0];
       const firstEx = firstMeaning?.definitions.find((d) => d.example)?.example;
+      const settings = await getSettings();
+      const safeUrl = settings.recordSourceUrl ? sanitizeSourceUrl(window.location.href) : undefined;
       const { saved: nowSaved } = await toggleSavedVocab({
         word: result.word,
         translation: result.translation,
         phonetic: result.phonetic,
         partOfSpeech: firstMeaning?.partOfSpeechZh,
+        audioUs: result.audioUs,
+        audioUk: result.audioUk,
         exampleEn: firstEx?.en,
         exampleZh: firstEx?.zh,
+        contextSentence: capturedContext,
+        sourceUrl: safeUrl,
+        sourceTitle: safeUrl ? document.title.trim().slice(0, 120) : undefined,
         savedAt: Date.now(),
       });
       saveBtn.classList.toggle('saved', nowSaved);
       saveBtn.innerHTML = `${nowSaved ? SVG_BOOKMARK_FILLED : SVG_BOOKMARK}<span>${nowSaved ? '已收藏' : '收藏'}</span>`;
+
+      chrome.runtime.sendMessage({ type: 'UPDATE_REVIEW_BADGE' } satisfies RuntimeMessage).catch(() => {});
     });
 
     shadow.appendChild(card);
@@ -612,6 +623,27 @@ export class TransMaoPopover {
   public hideAll(): void {
     this.hideIcon();
     this.hideCard();
+  }
+}
+
+function extractSelectionContextSentence(): string | undefined {
+  try {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return undefined;
+    const node = sel.anchorNode;
+    const raw = (node?.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!raw || raw.length < 12) return undefined;
+    const selectedText = sel.toString().trim();
+    const idx = selectedText ? raw.toLowerCase().indexOf(selectedText.toLowerCase()) : -1;
+    if (raw.length <= 220) return raw;
+    if (idx >= 0) {
+      const start = Math.max(0, idx - 80);
+      const end = Math.min(raw.length, idx + selectedText.length + 120);
+      return `${start > 0 ? '…' : ''}${raw.slice(start, end).trim()}${end < raw.length ? '…' : ''}`;
+    }
+    return `${raw.slice(0, 217).trim()}…`;
+  } catch {
+    return undefined;
   }
 }
 

@@ -19,6 +19,9 @@ desktop.ini
 .idea/
 *.swp
 
+# Release draft notes (local only, referenced when cutting a release)
+RELEASE_NOTES.draft.md
+
 # Env / Secrets
 .env
 .env.local

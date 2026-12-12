@@ -36,7 +36,8 @@
     "storage",
     "activeTab",
     "offscreen",
-    "contextMenus"
+    "contextMenus",
+    "alarms"
   ],
   "host_permissions": [
     "https://clients5.google.com/*",

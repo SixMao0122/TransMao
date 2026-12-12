@@ -1,12 +1,15 @@
 import { lookupDictionary, translateBatchWithFailover } from '../shared/engines';
+import { getDueVocabItems } from '../shared/srs';
 import {
   getCachedTranslations,
+  getSavedVocab,
   getSettings,
   setCachedTranslations,
 } from '../shared/storage';
 import { HfModelId, RuntimeMessage, TranslationEngineMode } from '../shared/types';
 
 const OFFSCREEN_URL = 'offscreen.html';
+const REVIEW_ALARM_NAME = 'transmao-review-check';
 let creatingOffscreenPromise: Promise<void> | null = null;
 
 async function ensureOffscreenDocument(): Promise<void> {
@@ -83,7 +86,23 @@ async function translateViaOffscreenHf(texts: string[], modelId: HfModelId): Pro
   });
 }
 
-// 安裝或更新時建立清晰直覺的右鍵選單
+async function updateReviewBadge(): Promise<void> {
+  try {
+    const settings = await getSettings();
+    if (!settings.dailyReviewBadge) {
+      await chrome.action.setBadgeText({ text: '' });
+      return;
+    }
+    const list = await getSavedVocab();
+    const dueCount = getDueVocabItems(list).length;
+    await chrome.action.setBadgeBackgroundColor({ color: '#c85a32' });
+    await chrome.action.setBadgeText({ text: dueCount > 0 ? (dueCount > 99 ? '99+' : String(dueCount)) : '' });
+  } catch {
+    // 忽略角標更新錯誤
+  }
+}
+
+// 安裝或更新時建立清晰直覺的右鍵選單與定時複習檢查
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
@@ -97,6 +116,18 @@ chrome.runtime.onInstalled.addListener(() => {
       contexts: ['selection'],
     });
   });
+  chrome.alarms?.create(REVIEW_ALARM_NAME, { periodInMinutes: 60 });
+  void updateReviewBadge();
+});
+
+chrome.runtime.onStartup?.addListener(() => {
+  void updateReviewBadge();
+});
+
+chrome.alarms?.onAlarm.addListener((alarm) => {
+  if (alarm.name === REVIEW_ALARM_NAME) {
+    void updateReviewBadge();
+  }
 });
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
@@ -182,6 +213,13 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, _sender, sendResponse
           .catch(() => sendResponse({ ok: true, status: defaultStatus }));
       })
       .catch(() => sendResponse({ ok: true, status: defaultStatus }));
+    return true;
+  }
+
+  if (msg.type === 'UPDATE_REVIEW_BADGE') {
+    updateReviewBadge()
+      .then(() => sendResponse({ ok: true }))
+      .catch(() => sendResponse({ ok: false }));
     return true;
   }
 
